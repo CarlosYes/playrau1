@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Player Rede Áudio - Full Sync</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+        :root { --main-color: #00d4ff; }
+        body { background-color: #333; font-family: 'Segoe UI', Arial, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; overflow: hidden; }
+        .main-wrapper { display: flex; align-items: center; gap: 15px; }
+        .player-container { background-color: #1a1a1a; width: 500px; padding: 20px; border-radius: 8px; box-shadow: 0 20px 50px rgba(0,0,0,0.8); color: white; border-top: 10px solid #111; border-bottom: 10px solid #111; }
+        
+        /* TOP SCROLL */
+        .top-bar { display: flex; background: #000; padding: 0 12px; font-size: 11px; margin-bottom: 15px; border-radius: 3px; color: #888; text-transform: uppercase; font-weight: bold; height: 32px; align-items: center; overflow: hidden; position: relative; }
+        .station-label { color: var(--main-color); margin-right: 15px; border-right: 1px solid #333; padding-right: 10px; flex-shrink: 0; z-index: 10; background: #000; height: 100%; display: flex; align-items: center; }
+        .scroll-wrapper { flex-grow: 1; overflow: hidden; display: flex; height: 100%; align-items: center; position: relative; }
+        #top-title { white-space: nowrap; display: inline-block; color: var(--main-color); position: absolute; will-change: transform; animation: full-cross 17s linear infinite; }
+
+        @keyframes full-cross {
+            0% { transform: translateX(400px); }
+            70% { transform: translateX(-100%); }
+            100% { transform: translateX(-100%); }
+        }
+
+        .main-grid { display: grid; grid-template-columns: 1fr 130px; gap: 15px; align-items: flex-start; }
+        .track-info .title { font-size: 18px; color: var(--main-color); font-weight: bold; margin-bottom: 2px; height: 24px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .track-info .artist { font-size: 13px; margin-bottom: 10px; color: var(--main-color); opacity: 0.8; height: 18px; overflow: hidden; }
+        
+        /* SLIM EQ */
+        .eq-canvas-container { height: 70px; width: 100%; background: rgba(0,0,0,0.6); border-radius: 4px; border: 1px solid #222; margin: 5px 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        canvas { width: 100%; height: 100%; }
+
+        .stats-area { margin-top: 12px; display: flex; justify-content: space-between; align-items: center; border-top: 1px solid #222; padding-top: 8px; }
+        .stats-box { font-weight: bold; display: flex; align-items: baseline; gap: 8px; }
+        
+        /* AGORA O RÓTULO "OUVINTES:" TAMBÉM MUDA DE COR */
+        .stats-label { font-size: 11px; color: var(--main-color); opacity: 0.6; text-transform: uppercase; }
+        .stats-value { font-size: 16px; color: var(--main-color); font-family: monospace; }
+        .clock-box { font-family: monospace; font-size: 16px; color: var(--main-color); }
+
+        /* ALBUM ART & SOCIALS */
+        .right-column { display: flex; flex-direction: column; gap: 10px; align-items: center; }
+        .album-art { width: 130px; height: 130px; border: 3px solid #333; background: #000; border-radius: 4px; overflow: hidden; }
+        .album-art img { width: 100%; height: 100%; object-fit: cover; }
+        
+        .social-links { display: flex; gap: 15px; margin-top: 5px; }
+        .social-links a { color: var(--main-color); font-size: 18px; transition: 0.3s; text-decoration: none; }
+        .social-links a:hover { transform: scale(1.2); opacity: 0.8; }
+
+        .footer-controls { margin-top: 15px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #222; padding-top: 15px; }
+        .play-btn { width: 45px; height: 45px; border-radius: 50%; border: none; background: var(--main-color); color: #000; cursor: pointer; font-size: 16px; flex-shrink: 0; }
+        .volume-bar { flex-grow: 1; accent-color: var(--main-color); cursor: pointer; height: 4px; }
+
+        .color-palette { display: flex; flex-direction: column; gap: 10px; background: #111; padding: 15px 10px; border-radius: 30px; border: 1px solid #333; }
+        .color-dot { width: 16px; height: 16px; border-radius: 50%; cursor: pointer; border: 2px solid #444; }
+    </style>
+</head>
+<body>
+
+<div class="main-wrapper">
+    <div class="player-container">
+        <div class="top-bar">
+            <span class="station-label">Live</span>
+            <div class="scroll-wrapper"><span id="top-title">Carregando...</span></div>
+        </div>
+
+        <div class="main-grid">
+            <div class="track-info">
+                <div class="title" id="track-name">Carregando...</div>
+                <div class="artist" id="artist-name"> </div>
+                <div class="eq-canvas-container"><canvas id="visualizer"></canvas></div>
+                
+                <div class="stats-area">
+                    <div class="stats-box">
+                        <span class="stats-label">Ouvintes:</span>
+                        <span class="stats-value" id="listeners"> </span>
+                    </div>
+                    <div class="clock-box" id="digital-clock">00:00:00</div>
+                </div>
+            </div>
+            
+            <div class="right-column">
+                <div class="album-art"><img src="https://xatimg.com/image/nS8pdQwVDcUB.png" alt="Capa"></div>
+                <div class="social-links">
+                    <a href="https://www.facebook.com/groups/1516659358570806/" target="_blank"><i class="fab fa-facebook-f"></i></a>
+                    <a href="https://www.radiodosamigosunidos.eu/" target="_blank"><i class="fas fa-globe"></i></a>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer-controls">
+            <button class="play-btn" id="btnPlay"><i class="fa-solid fa-play"></i></button>
+            <input type="range" class="volume-bar" id="volControl" min="0" max="1" step="0.05" value="0.8">
+        </div>
+    </div>
+
+    <div class="color-palette">
+        <div class="color-dot" style="background: #ffffff;" onclick="changeTheme('#ffffff')"></div>
+        <div class="color-dot" style="background: #a2ff00;" onclick="changeTheme('#a2ff00')"></div>
+        <div class="color-dot" style="background: #ffcc00;" onclick="changeTheme('#ffcc00')"></div>
+        <div class="color-dot" style="background: #00d4ff;" onclick="changeTheme('#00d4ff')"></div>
+        <div class="color-dot" style="background: #ff3300;" onclick="changeTheme('#ff3300')"></div>
+        <div class="color-dot" style="background: #9d00ff;" onclick="changeTheme('#9d00ff')"></div>
+    </div>
+</div>
+
+<audio id="audioStream" src="https://sp0.redeaudio.com:10822/stream" crossorigin="anonymous"></audio>
+
+<script>
+    const audio = document.getElementById('audioStream');
+    const btnPlay = document.getElementById('btnPlay');
+    const canvas = document.getElementById('visualizer');
+    const ctx = canvas.getContext('2d');
+    let audioCtx, analyser, source, dataArray, initialized = false;
+
+    async function updateMetadata() {
+        const streamUrl = `https://sp0.redeaudio.com:10822/stats?sid=1&json=1&t=${new Date().getTime()}`;
+        try {
+            const resp = await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(streamUrl)}`);
+            const data = await resp.json();
+            const json = JSON.parse(data.contents);
+            if (json && json.songtitle) {
+                const title = json.songtitle;
+                const parts = title.split(' - ');
+                document.getElementById('top-title').innerText = title;
+                document.getElementById('track-name').innerText = parts[1] || parts[0];
+                document.getElementById('artist-name').innerText = parts[1] ? parts[0] : " ";
+                document.getElementById('listeners').innerText = json.uniquelisteners || json.currentlisteners || "0";
+            }
+        } catch (e) { console.log("Erro de conexão"); }
+    }
+
+    function initAudio() {
+        if (initialized) return;
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        analyser = audioCtx.createAnalyser();
+        source = audioCtx.createMediaElementSource(audio);
+        source.connect(analyser);
+        analyser.connect(audioCtx.destination);
+        analyser.fftSize = 256;
+        dataArray = new Uint8Array(analyser.frequencyBinCount);
+        initialized = true;
+        draw();
+    }
+
+    function draw() {
+        requestAnimationFrame(draw);
+        analyser.getByteFrequencyData(dataArray);
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const barWidth = 2; 
+        const gutter = 2;
+        let x = 0;
+        const color = getComputedStyle(document.documentElement).getPropertyValue('--main-color');
+        for (let i = 0; i < dataArray.length; i++) {
+            let bh = (dataArray[i] / 255) * canvas.height * 0.9;
+            ctx.fillStyle = color;
+            ctx.fillRect(x, canvas.height - bh, barWidth, bh);
+            x += barWidth + gutter;
+            if (x > canvas.width) break;
+        }
+    }
+
+    btnPlay.onclick = () => {
+        if (!initialized) initAudio();
+        if (audio.paused) { audio.play(); btnPlay.innerHTML = '<i class="fa-solid fa-pause"></i>'; }
+        else { audio.pause(); btnPlay.innerHTML = '<i class="fa-solid fa-play"></i>'; }
+    };
+
+    function changeTheme(cor) { document.documentElement.style.setProperty('--main-color', cor); }
+    document.getElementById('volControl').oninput = (e) => audio.volume = e.target.value;
+    setInterval(() => { document.getElementById('digital-clock').innerText = new Date().toLocaleTimeString(); }, 1000);
+
+    canvas.width = 330; canvas.height = 70;
+    updateMetadata(); 
+    setInterval(updateMetadata, 7000);
+</script>
+</body>
+</html>
